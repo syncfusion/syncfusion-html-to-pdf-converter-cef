@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net.Http.Headers;
 using System.Text;
 using Syncfusion.Drawing;
 using Syncfusion.Pdf;
 using Syncfusion.Pdf.Graphics;
+using Syncfusion.Pdf.HtmlToPdf;
 using static Syncfusion.HtmlConverter.CefConverterSettings;
 
 /// <summary>
@@ -30,10 +32,7 @@ namespace Syncfusion.HtmlConverter
         #region Fields
         private HtmlRenderingEngine m_renderingEngine;
         private IHtmlConverterSettings m_converterSettings;
-        private CefConverter m_cefConverter;
-        private CefCommandLineArguments m_commandLineArguments;
-        private const string DEF_REGEX_URL_PATTERN = @"(([a-zA-Z][0-9a-zA-Z+\\-\\.]*:)?/{0,2}[0-9a-zA-Z;/?:@&=+$\\.\\-_!~*'()%]+)?(#[0-9a-zA-Z;/?:@&=+$\\.\\-_!~*'()%]+)?";
-        private const string DEF_REGEX_HEADTAG_PATTERN = @"(?<HEAD_TAG_GROUP>\<\s*HEAD\s*[^\>]*\>)";
+        private LibCefConverter m_cefConverter;
         #endregion
 
         #region Properties
@@ -68,7 +67,7 @@ namespace Syncfusion.HtmlConverter
             {
                 m_renderingEngine = value;
                 ConverterSettings = new CefConverterSettings();
-                CefConverter = new CefConverter();
+                CefConverter = new LibCefConverter();
             }
         }
         /// <summary>
@@ -87,7 +86,7 @@ namespace Syncfusion.HtmlConverter
             }
         }
 
-        internal CefConverter CefConverter
+        internal LibCefConverter CefConverter
         {
             get
             {
@@ -150,20 +149,6 @@ namespace Syncfusion.HtmlConverter
         }
         #endregion
 
-        #region Private member
-        /// <summary>
-        /// Delete the file
-        /// </summary>
-        private void DeleteFile(string filePath)
-        {
-            if (File.Exists(filePath))
-            {
-                File.Delete(filePath);
-            }
-        }
-
-        #endregion
-
         #region PublicMethods
 
         /// <summary>
@@ -187,12 +172,9 @@ namespace Syncfusion.HtmlConverter
         /// <seealso cref="PdfDocument"/> class
         public PdfDocument Convert(string url)
         {
-            PdfDocument document = new PdfDocument();
-
             CefConverter = UpdateCefSettings(ConverterSettings as CefConverterSettings);
 
             string tempFile = string.Empty;
-
             if (string.IsNullOrEmpty(CefConverter.TempPath.Trim()))
             {
                 tempFile = Path.GetTempPath() + Guid.NewGuid();
@@ -209,9 +191,7 @@ namespace Syncfusion.HtmlConverter
                 }
             }
             CefConverter.TempFileName = tempFile;
-            document = CefConverter.Convert(url);
-
-            return document;
+            return CefConverter.Convert(url);
         }
         /// <summary>
         /// Converts HTML string to PdfDocument
@@ -238,18 +218,9 @@ namespace Syncfusion.HtmlConverter
         /// <seealso cref="PdfDocument"/> class
         public PdfDocument Convert(string html, string baseurl)
         {
-            PdfDocument document = new PdfDocument();
-
-            document.PageSettings.Size = ConverterSettings.PdfPageSize;
-            document.PageSettings.Margins = ConverterSettings.Margin;
-            document.PageSettings.Orientation = ConverterSettings.Orientation;
-            document.PageSettings.Rotate = ConverterSettings.PageRotateAngle;
-
             CefConverter = UpdateCefSettings(ConverterSettings as CefConverterSettings);
-            document = CefConverter.Convert(html, baseurl);
-
             //Return the output PDF document
-            return document;
+            return CefConverter.Convert(html, baseurl);
         }
 
         /// <summary>
@@ -318,13 +289,14 @@ namespace Syncfusion.HtmlConverter
         /// <summary>
         /// Update specified settings to CefConverter
         /// </summary>
-        internal CefConverter UpdateCefSettings(CefConverterSettings settings)
+        internal LibCefConverter UpdateCefSettings(CefConverterSettings settings)
         {
             if (settings == null)
             {
                 throw new PdfException("Unsupported settings: Please use CefConverterSettings");
             }
             CefConverter.AdditionalDelay = settings.AdditionalDelay;
+            CefConverter.m_isViewPortSize = settings.isViewPortSize;
             CefConverter.EnableHyperLink = settings.EnableHyperLink;
             CefConverter.TempPath = settings.TempPath;
             CefConverter.MediaType = settings.MediaType;
@@ -346,6 +318,22 @@ namespace Syncfusion.HtmlConverter
             CefConverter.EnableToc = settings.EnableToc;
             CefConverter.Cookies = settings.Cookies;
             CefConverter.WindowStatus = settings.WindowStatus;
+            CefConverter.Css = settings.Css;
+            CefConverter.Javascript = settings.JavaScript;
+            CefConverter.Password = settings.Password;
+            CefConverter.Username = settings.Username;
+            CefConverter.HtmlHeader = settings.HtmlHeader;
+            CefConverter.HtmlFooter = settings.HtmlFooter;
+            CefConverter.Toc = settings.Toc;
+            CefConverter.SinglePageLayout = settings.SinglePageLayout;
+            CefConverter.TempFileName = settings.TempFileName;
+            CefConverter.HttpPostFields = settings.HttpPostFields;
+            CefConverter.HttpRequestHeaders = settings.HttpRequestHeaders;
+            CefConverter.EnableLazyLoadImages = settings.EnableLazyLoadImages;
+            if (settings.ProxySettings != null)
+            {
+                CefConverter.ProxySettings = settings.ProxySettings;
+            }
 
             return CefConverter;
         }
@@ -727,6 +715,7 @@ namespace Syncfusion.HtmlConverter
     {
         #region Fields
         private string m_tempPath;
+        private string m_tempFileName;
         private int m_additionalDelay;
         private bool m_enableHyperLink;
         private PdfMargins m_margin;
@@ -740,6 +729,14 @@ namespace Syncfusion.HtmlConverter
         private string m_username;
         private Encoding m_htmlEncoding;
         private Size viewportSize;
+        private string style;
+        private string script;
+        private string username;
+        private string password;
+        private string htmlHeader;
+        private string htmlFooter;
+        private bool enableLazyLoadImages;
+        internal bool isViewPortSize;
         private CefCommandLineArguments m_commandLineArguments = new CefCommandLineArguments();
         private bool m_enableJavaScript;
         private bool m_enableLocalFileAccess;
@@ -750,6 +747,12 @@ namespace Syncfusion.HtmlConverter
         private bool m_enableToc;
         private CookieCollection m_cookie = new CookieCollection();
         private string m_windowStatus;
+        private CefProxySettings m_proxySettings;
+        private HtmlToPdfToc m_toc= new HtmlToPdfToc();
+        private int m_tocPageCount;
+        private SinglePageLayout m_singlePageLayout;
+        private HttpPostFieldCollection m_httpPostFields = new HttpPostFieldCollection();
+        private HttpRequestHeaderCollection m_httpRequestHeaders = new HttpRequestHeaderCollection();
 
         #endregion
 
@@ -764,6 +767,17 @@ namespace Syncfusion.HtmlConverter
             set
             {
                 m_tempPath = value;
+            }
+        }
+        public string TempFileName
+        {
+            get
+            {
+                return m_tempFileName;
+            }
+            set
+            {
+                m_tempFileName = value;
             }
         }
         public int AdditionalDelay
@@ -878,6 +892,28 @@ namespace Syncfusion.HtmlConverter
                 m_enableToc = value;
             }
         }
+        public HtmlToPdfToc Toc
+        {
+            get
+            {
+                return m_toc;
+            }
+            set
+            {
+                m_toc = value;
+            }
+        }
+        public int TocPageCount
+        {
+            get
+            {
+                return m_tocPageCount;
+            }
+            internal set
+            {
+                m_tocPageCount = value;
+            }
+        }
         public PdfMargins Margin
         {
             get
@@ -979,9 +1015,104 @@ namespace Syncfusion.HtmlConverter
             }
             set
             {
+                isViewPortSize=true;
                 viewportSize = value;
             }
         }
+        public HttpPostFieldCollection HttpPostFields
+        {
+            get
+            {
+                return m_httpPostFields;
+            }
+            set
+            {
+                m_httpPostFields = value;
+            }
+        }
+        public HttpRequestHeaderCollection HttpRequestHeaders
+        {
+            get
+            {
+                return m_httpRequestHeaders;
+            }
+            set
+            {
+                m_httpRequestHeaders = value;
+            }
+        }
+        public SinglePageLayout SinglePageLayout
+        {
+            get
+            {
+                return m_singlePageLayout;
+            }
+            set
+            {
+                m_singlePageLayout = value;
+            }
+        }
+        public string Username
+        {
+            get
+            {
+                return username;
+            }
+            set
+            {
+                username = value;
+            }
+        }
+        public string Password
+        {
+            get
+            {
+                return password;
+            }
+            set
+            {
+                password = value;
+            }
+        }
+        public string Css
+        {
+            get
+            {
+                return style;
+            }
+            set
+            {
+                style = value;
+            }
+        }
+        public string JavaScript
+        {
+            get
+            {
+                return script;
+            }
+            set
+            {
+                script = value;
+            }
+        }
+
+        public string HtmlHeader
+        {
+            get { return htmlHeader; }
+            set { htmlHeader = value; }
+        }
+        public string HtmlFooter
+        {
+            get { return htmlFooter; }
+            set { htmlFooter = value; }
+        }
+        public bool EnableLazyLoadImages
+        {
+            get { return enableLazyLoadImages; }
+            set { enableLazyLoadImages = value; }
+        }
+
         public CefCommandLineArguments CommandLineArguments
         {
             get
@@ -993,9 +1124,6 @@ namespace Syncfusion.HtmlConverter
                 m_commandLineArguments = value;
             }
         }
-        /// <summary>
-        /// Gets or sets the window status.
-        /// </summary>
         public string WindowStatus
         {
             get
@@ -1005,6 +1133,23 @@ namespace Syncfusion.HtmlConverter
             set
             {
                 m_windowStatus = value;
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets the proxy settings used by the CEF engine. The proxy
+        /// configuration is applied when the CEF runtime initializes, so it
+        /// only takes effect in a process where no conversion has run yet.
+        /// </summary>
+        public CefProxySettings ProxySettings
+        {
+            get
+            {
+                return m_proxySettings;
+            }
+            set
+            {
+                m_proxySettings = value;
             }
         }
 
@@ -1081,11 +1226,13 @@ namespace Syncfusion.HtmlConverter
             TempPath = Path.GetTempPath();
             PdfHeader = null;
             PdfFooter = null;
-            ViewPortSize = new Size(1024, 0);
             MediaType = MediaType.Screen;
             HtmlEncoding = Encoding.UTF8;
             EnableLocalFileAccess = true;
             Scale = 1.0f;
+            SinglePageLayout= SinglePageLayout.None;
+            HtmlHeader = string.Empty;
+            HtmlFooter = string.Empty;
 
 
         }

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Multi-target: one sub-process executable per supported framework
+         (net8.0/net10.0/net11.0), matching the library's MultiTargeting.targets.
+         The exe must be self-contained per TFM: apphost exe + dll +
+         deps.json + runtimeconfig.json stay together in the TFM output
+         folder wherever CEF spawns the exe from. -->
+    <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
+    <RootNamespace>Syncfusion.CefBrowserSubProcess</RootNamespace>
+    <AssemblyName>Syncfusion.CefBrowserSubProcess</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Keep each TFM's output in its own folder (net8.0/net10.0/net11.0)
+         so the per-framework apphost exe + dll + deps.json +
+         runtimeconfig.json do not overwrite each other. -->
+    <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <!--
+    The sub-process helper must be a plain, dependency-free executable that
+    CEF spawns for renderer / GPU / utility processes. It must not load any
+    managed assemblies besides the runtime itself so startup stays fast and
+    never fails on missing NuGet deps beside libcef.dll.
+  -->
+
+</Project>
